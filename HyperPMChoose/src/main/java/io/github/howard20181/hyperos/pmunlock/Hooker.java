@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.github.libxposed.api.XposedModule;
@@ -82,7 +81,7 @@ public class Hooker extends XposedModule {
     }
 
     private void hookPackageManagerServiceImpl(ClassLoader classLoader) throws ClassNotFoundException {
-        AtomicBoolean fakeCTS = new AtomicBoolean(false);
+        ThreadLocal<Boolean> fakeCTS = ThreadLocal.withInitial(() -> false);
         var packageManagerServiceImpl = classLoader.loadClass("com.android.server.pm.PackageManagerServiceImpl");
         var methods = packageManagerServiceImpl.getDeclaredMethods();
         var mCurrentPackageInstaller = new AtomicReference<>("");
@@ -196,6 +195,12 @@ public class Hooker extends XposedModule {
             });
         } catch (Exception e) {
             log(Log.ERROR, TAG, "Failed to hook isCTS", e);
+        }
+        try {
+            hook(classLoader.loadClass("android.miui.AppOpsUtils").getDeclaredMethod("isXOptMode"))
+                    .intercept(chain -> fakeCTS.get() ? true : chain.proceed());
+        } catch (Exception e) {
+            log(Log.ERROR, TAG, "Failed to hook isXOptMode", e);
         }
     }
 
